@@ -151,6 +151,7 @@ body:not([data-ready]) .chips,body:not([data-ready]) .res,body:not([data-ready])
 .bh{background:var(--bs);padding:8px 14px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
 .bh b{font-size:20px;color:var(--bc)}
 .bh span{font-weight:500}
+.bh .pr{color:var(--no);font-weight:700}
 .bh .btn{margin-left:auto}
 .blk .row{padding:10px 14px}
 .empty{margin:12px 0 0;color:var(--muted);font-size:17px}
@@ -284,8 +285,8 @@ function plansHtml(g){return g.plan?'<div class="plans">'+esc(g.plan)+"</div>":"
 function rowHtml(g,x){
   var sub=[],main=x.name;
   if(x.unk){main=x.plan||x.cat+"（整筆）";sub.push(x.name)}                        /* 明細未填時，計畫名稱當主標 */
-  else{if(x.sub)sub.push(x.sub);if(x.plan)sub.push(x.plan)}
-  return '<div class="row" data-key="'+esc(x.key)+'"><div class="rn'+(x.unk?" unk":"")+'"><b>'+esc(main)+"</b>"+(sub.length||x.pri?"<small>"+esc(sub.join("｜"))+(x.pri?(sub.length?"｜":"")+'<span class="pr">經決會優先</span>':"")+"</small>":"")+(x.warn?'<small class="w">'+esc(x.warn)+"</small>":"")+'<small class="by" data-by hidden></small></div>'+
+  else{if(x.sub)sub.push(x.sub);if(x.plan&&x.plan!==x.name)sub.push(x.plan)}
+  return '<div class="row" data-key="'+esc(x.key)+'"><div class="rn'+(x.unk?" unk":"")+'"><b>'+esc(main)+"</b>"+(sub.length?"<small>"+esc(sub.join("｜"))+"</small>":"")+(x.warn?'<small class="w">'+esc(x.warn)+"</small>":"")+'<small class="by" data-by hidden></small></div>'+
     (x.kind==="hr"?"":'<div class="ra num"><b>'+wan(x.amt)+" 萬</b><small>"+fmt(x.amt)+" 元</small></div>")+
     (x.info?"</div>":"")+(x.info?"":'<div class="rb"><button type="button" class="hb yes" data-v="1" aria-pressed="false" aria-label="同意 '+esc(x.name)+'">同意</button><button type="button" class="hb no" data-v="0" aria-pressed="false" aria-label="不同意 '+esc(x.name)+'">不同意</button></div></div>');
 }
@@ -300,9 +301,9 @@ function build(g){
   else{
     var k2=k,l2=l;
     BLOCKS.forEach(function(b){var its=g.items.filter(function(x){return blk(x)===b[0]});if(!its.length)return;
-      var sum=its.reduce(function(a,x){return a+(x.amt||0)},0);
+      var sum=its.reduce(function(a,x){return a+(x.amt||0)},0),pri=its.filter(function(x){return x.pri});
       var info=b[0]==="hr"?[k2?"續聘 "+k2+" 名":"",l2?"新聘 "+l2+" 名":"",sum?"人事費 "+wan(sum)+" 萬":""].filter(Boolean).join("、"):its.length+" 項｜"+wan(sum)+" 萬";
-      h+='<section class="blk b-'+b[0]+'"><div class="bh"><b>'+b[1]+'</b><span class="num">'+info+"</span>"+(its.filter(function(x){return !x.info}).length>1?'<button type="button" class="btn" data-blk="'+b[0]+'">本區全部同意</button>':"")+"</div>"+its.map(function(x){return rowHtml(g,x)}).join("")+"</section>"});
+      h+='<section class="blk b-'+b[0]+'"><div class="bh"><b>'+b[1]+'</b><span class="num">'+info+"</span>"+(pri.length?'<span class="pr">經決會優先'+(pri.length<its.length?"："+esc(pri.map(function(x){return x.name}).join("、")):"")+"</span>":"")+(its.filter(function(x){return !x.info}).length>1?'<button type="button" class="btn" data-blk="'+b[0]+'">本區全部同意</button>':"")+"</div>"+its.map(function(x){return rowHtml(g,x)}).join("")+"</section>"});
     h+='<div class="cf num"><span>申請 <b>'+wan(g.req)+' 萬</b></span><span>已同意 <b data-yes></b></span><input class="note" id="note-'+esc(g.id)+'" type="text" placeholder="核定意見（選填）" aria-label="'+esc(g.name)+' 核定意見"></div>';
   }
   el.innerHTML=h;
@@ -451,7 +452,7 @@ function cart(){
     var h=document.createElement("h3");h.className="cg b-"+b[0];h.textContent=b[1]+"（"+rows.length+" 項）";list.appendChild(h);
     rows.forEach(function(a){var g=a[0],x=a[1],r=document.createElement("div");r.className="ci";
       var d=document.createElement("div"),t=document.createElement("span"),sm=document.createElement("small");
-      t.textContent=x.unk?(x.plan||x.cat+"（整筆）"):x.name;sm.textContent=g.name+(x.kind==="hr"&&x.sub?"｜"+x.sub:"")+(x.plan&&!x.unk?"｜"+x.plan:"");d.appendChild(t);d.appendChild(sm);r.appendChild(d);
+      t.textContent=x.unk?(x.plan||x.cat+"（整筆）"):x.name;sm.textContent=g.name+(x.kind==="hr"&&x.sub?"｜"+x.sub:"")+(x.plan&&!x.unk&&x.plan!==x.name?"｜"+x.plan:"");d.appendChild(t);d.appendChild(sm);r.appendChild(d);
       var em=document.createElement("em");em.className="num";em.textContent=x.kind==="hr"?x.qty+" 名":wan(x.amt)+" 萬";r.appendChild(em);
       if(!readOnly&&!locked){var bt=document.createElement("button");bt.type="button";bt.className="btn";bt.textContent="移除";bt.addEventListener("click",function(){delete st[g.id].ok[x.key];confirming=false;touch(g,true)});r.appendChild(bt)}
       list.appendChild(r)})});
