@@ -60,7 +60,9 @@ button,input,textarea{font:inherit;color:inherit}
 .prog{flex:1 1 180px;min-width:160px}
 .track{height:9px;border-radius:5px;overflow:hidden;background:var(--sunk);margin-top:5px}
 .track span{display:block;height:100%;background:var(--accent)}
-.sync{font-size:14.5px;color:var(--muted);display:flex;align-items:center;gap:6px;flex-basis:100%}
+.userbar{flex-basis:100%;display:flex;align-items:center;gap:12px}
+.userbar .btn{padding:3px 14px;white-space:nowrap;flex:none}
+.sync{flex:1;font-size:14.5px;color:var(--muted);display:flex;align-items:center;gap:6px;min-width:0}
 .sync::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted)}
 .sync[data-s="ok"]::before{background:var(--ok)}.sync[data-s="busy"]::before{background:var(--mod)}.sync[data-s="err"]::before{background:var(--no)}
 </style>
@@ -72,7 +74,7 @@ button,input,textarea{font:inherit;color:inherit}
     <div class="kpi"><small>新聘申請人數</small><b class="num" id="k-hl"></b></div>
     <div class="kpi"><small>設備項目</small><b class="num" id="k-eq"></b></div>
     <div class="kpi"><small>申請經費合計</small><b class="num" id="k-req"></b></div>
-    <div class="sync" id="sync" data-s="busy">連線後端中</div>
+    <div class="userbar"><div class="sync" id="sync" data-s="busy">連線後端中</div><button class="btn" id="logout" type="button" hidden>登出</button></div>
   </div>
 </div>
 
@@ -195,7 +197,6 @@ body:not([data-ready]) .chips,body:not([data-ready]) .res,body:not([data-ready])
       <button class="btn" id="reopen" type="button" hidden>重新開放修改</button>
       <button class="btn" id="copy" type="button">複製逐項明細</button>
       <button class="btn" id="csv" type="button" hidden>下載 CSV</button>
-      <button class="btn" id="logout" type="button">登出</button>
       <span class="msg" id="resmsg"></span>
     </div>
     <div class="scroll"><table class="rt num" id="rt"></table></div>
@@ -390,6 +391,7 @@ function setRole(){
   $("viewer").hidden=!me||me.role==="核定";
   $("viewer").textContent=isAdmin()?"您的帳號是管理權限：每一項下方會顯示核定者與時間，可以重新開放、清除核定資料；不能代為核定。":"您的帳號是檢視權限：可以即時看到主管的核定，無法修改。";
   $("admin").hidden=!isAdmin();
+  $("logout").hidden=!me;
 }
 function has(o,k){return Object.prototype.hasOwnProperty.call(o,k)}
 function now_(){return new Date().toLocaleTimeString("zh-TW",{hour:"2-digit",minute:"2-digit",hour12:false})}
@@ -510,7 +512,7 @@ setInterval(function(){if(token&&Date.now()-lastActive>IDLE_MS)leave("超過 30 
 function leave(msg){
   if(token&&API_URL){try{fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"logout",token:token}),keepalive:true}).catch(function(){})}catch(e){}}
   token="";me=null;try{sessionStorage.removeItem("g116t")}catch(e){}clearInterval(pollTimer);
-  readOnly=true;locked=false;cartOpen=false;metaBy={};setup({});$("viewer").hidden=true;$("admin").hidden=true;$("adlogs").hidden=true;$("login").hidden=false;$("loginmsg").textContent=msg;setSync("busy","尚未登入");summary();
+  readOnly=true;locked=false;cartOpen=false;metaBy={};setup({});$("viewer").hidden=true;$("admin").hidden=true;$("adlogs").hidden=true;$("logout").hidden=true;$("login").hidden=false;$("loginmsg").textContent=msg;setSync("busy","尚未登入");summary();
 }
 $("logout").addEventListener("click",function(){leave("已登出。")});
 $("login").addEventListener("submit",function(ev){ev.preventDefault();
