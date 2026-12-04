@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>116年度深耕計畫經費核定</title>
+<!-- 資安：只允許連線到 Google Apps Script，不載入任何外部程式、樣式、字型或圖片 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://script.google.com https://script.googleusercontent.com; img-src 'none'; font-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<style>
+/* 版面：固定總覽列 → 篩選 → 每位報告者一張卡（誰、要多少人、要買什麼、要不要出國，逐項同意／不同意）→ 結果彙整 */
+:root{
+  --bg:#f3f5f6; --surface:#ffffff; --sunk:#eef2f3; --line:#d5dcdf; --ink:#14262d; --muted:#5a6c74;
+  --accent:#0f5f6e; --accent-ink:#ffffff; --accent-soft:#dcecee;
+  --hr:#1f5fa8; --hr-soft:#e1ecf8; --eq:#6a4aa5; --eq-soft:#ece6f6; --biz:#0f6e64; --biz-soft:#dbefec; --trip:#55606e; --trip-soft:#e6e9ee;
+  --ok:#1e7a4c; --ok-soft:#dff1e6; --mod:#9a6200; --mod-soft:#fbecc9; --no:#b3372f; --no-soft:#f9dedb;
+  --display:"Noto Serif TC","Songti TC",serif; --body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){color-scheme:dark;
+  --bg:#0f181b; --surface:#172327; --sunk:#1e2d32; --line:#2e4047; --ink:#e6eef0; --muted:#98abb2;
+  --accent:#5fc0cf; --accent-ink:#06282e; --accent-soft:#1c3a40;
+  --hr:#7fb2ec; --hr-soft:#1a2d44; --eq:#b79cf0; --eq-soft:#2a2340; --biz:#5fc9bd; --biz-soft:#143531; --trip:#aab4c2; --trip-soft:#262d36;
+  --ok:#62c68f; --ok-soft:#173526; --mod:#e2b256; --mod-soft:#3a2e12; --no:#ef8a80; --no-soft:#40201d;}}
+:root[data-theme="dark"]{color-scheme:dark;
+  --bg:#0f181b; --surface:#172327; --sunk:#1e2d32; --line:#2e4047; --ink:#e6eef0; --muted:#98abb2;
+  --accent:#5fc0cf; --accent-ink:#06282e; --accent-soft:#1c3a40;
+  --hr:#7fb2ec; --hr-soft:#1a2d44; --eq:#b79cf0; --eq-soft:#2a2340; --biz:#5fc9bd; --biz-soft:#143531; --trip:#aab4c2; --trip-soft:#262d36;
+  --ok:#62c68f; --ok-soft:#173526; --mod:#e2b256; --mod-soft:#3a2e12; --no:#ef8a80; --no-soft:#40201d;}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:18px/1.6 var(--body);-webkit-text-size-adjust:100%}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding:24px 0 12px}
+.top h1{font:700 29px/1.3 var(--display);margin:0 0 4px;text-wrap:balance}
+.top p{margin:0;color:var(--muted);font-size:17px}
+</style>
+<header class="top wrap">
+  <h1>健康臺灣深耕計畫｜116年度經費核定</h1>
+  <p>依報告者彙整，每張卡分人力、設備、業務、出國四區。逐項按「同意」或「不同意」，同意的項目會進到右下角的「核定清單」，在清單做最後確認並送出才算核定。</p>
+</header>
+
+<style>
+.bar{position:sticky;top:0;z-index:5;background:var(--surface);border-block:1px solid var(--line)}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:8px 26px;align-items:center;padding-block:9px}
+.kpi{display:flex;flex-direction:column;min-width:0}
+.kpi small{color:var(--muted);font-size:14.5px;line-height:1.3}
+.kpi b{font-size:23px;line-height:1.25}
+.kpi b i{font-style:normal;font-size:14.5px;font-weight:500;color:var(--muted);margin-left:3px}
+.prog{flex:1 1 180px;min-width:160px}
+.track{height:9px;border-radius:5px;overflow:hidden;background:var(--sunk);margin-top:5px}
+.track span{display:block;height:100%;background:var(--accent)}
+.sync{font-size:14.5px;color:var(--muted);display:flex;align-items:center;gap:6px;flex-basis:100%}
+.sync::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.sync[data-s="ok"]::before{background:var(--ok)}.sync[data-s="busy"]::before{background:var(--mod)}.sync[data-s="err"]::before{background:var(--no)}
+</style>
+<div class="bar">
+  <div class="wrap">
+    <div class="kpi prog"><small><span id="k-done">0</span> / <span id="k-all">0</span> 位報告者已核完</small><div class="track"><span id="k-track" style="width:0"></span></div></div>
+    <div class="kpi"><small>第一階段申請案</small><b class="num" id="k-cases"></b></div>
+    <div class="kpi"><small>續聘人數</small><b class="num" id="k-hk"></b></div>
+    <div class="kpi"><small>新聘申請人數</small><b class="num" id="k-hl"></b></div>
+    <div class="kpi"><small>設備項目</small><b class="num" id="k-eq"></b></div>
+    <div class="kpi"><small>申請經費合計</small><b class="num" id="k-req"></b></div>
+    <div class="sync" id="sync" data-s="busy">連線後端中</div>
+  </div>
+</div>
+
+<style>
+.notice{margin:14px 0 0;padding:10px 14px;border-radius:8px;background:var(--mod-soft);border-left:4px solid var(--mod);font-size:17px}
+.login{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.login input{border:1px solid var(--line);border-radius:7px;background:var(--surface);padding:6px 9px;width:170px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 12px}
+body:not([data-ready]) .chips,body:not([data-ready]) .res,body:not([data-ready]) #none{display:none}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 13px;cursor:pointer;font-size:17px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:500}
+.chip span{opacity:.75;margin-left:4px;font-size:14.5px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:7px;padding:6px 12px;cursor:pointer;font-size:17px}
+.btn:hover{border-color:var(--accent)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:500}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+</style>
+<main class="wrap">
+  <form class="notice login" id="login" hidden>
+    <label for="acct">帳號</label>
+    <input id="acct" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="80">
+    <label for="pass">密碼</label>
+    <input id="pass" type="password" autocomplete="current-password" maxlength="200">
+    <button class="btn pri" type="submit">登入</button>
+    <span id="loginmsg">登入後才會載入申請資料。</span>
+  </form>
+  <div class="notice" id="viewer" hidden>您的帳號是檢視權限：可以即時看到主管的核定，無法修改。</div>
+  <div class="notice" id="setupmsg" hidden>這個頁面還沒有連到 Google Sheet。請依部署步驟把 Apps Script 網址填入 index.html 的 API_URL。</div>
+  <div class="notice" id="locked" hidden></div>
+  <div class="chips" id="filters" role="group" aria-label="篩選報告者"></div>
+
+<style>
+.card{background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--line);border-radius:10px;margin-bottom:14px;padding:16px 18px}
+.card[data-s="yes"]{border-left-color:var(--ok)}.card[data-s="part"]{border-left-color:var(--mod)}.card[data-s="no"]{border-left-color:var(--no)}
+.ch{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.ch h2{margin:0;font-size:25px;line-height:1.3}
+.ch .sp{margin-left:auto;display:flex;gap:8px;align-items:center}
+.pill{border-radius:999px;padding:2px 11px;font-size:15px;font-weight:500;background:var(--sunk);color:var(--muted);white-space:nowrap}
+.pill.yes{background:var(--ok-soft);color:var(--ok)}.pill.part{background:var(--mod-soft);color:var(--mod)}.pill.no{background:var(--no-soft);color:var(--no)}
+.tag{border-radius:5px;padding:1px 8px;font-size:14.5px;font-weight:500;background:var(--sunk)}
+.tag.new{background:var(--accent-soft);color:var(--accent)}.tag.hot{background:var(--no-soft);color:var(--no)}
+.plans{margin:6px 0 0;padding:0;white-space:pre-line;font-size:16px;color:var(--muted)}
+.plans li{padding:1px 0}
+.plans details{display:inline}
+.plans summary{cursor:pointer;display:inline;color:var(--accent)}
+.plans .more{white-space:pre-line;margin:2px 0 4px;padding-left:10px;border-left:2px solid var(--line)}
+.ask{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.cell{background:var(--sunk);border-radius:8px;padding:8px 12px;display:flex;flex-direction:column;min-width:0}
+.cell small{font-size:14.5px;color:var(--muted)}
+.cell b{font-size:21.5px;line-height:1.4}
+.cell span{font-size:15px;color:var(--muted)}
+.cell.none b{color:var(--muted);font-weight:500}
+.sec{margin:14px 0 0;font-size:15.5px;font-weight:700;color:var(--muted);letter-spacing:.04em}
+.row{display:flex;gap:10px 14px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.rn{flex:1 1 0;min-width:0}
+.rn b{font-weight:500;font-size:18px}
+.rn small{display:block;font-size:15px;color:var(--muted)}
+.rn small.w{color:var(--no)}
+.rn .pr,.rn.unk small .pr{color:var(--no);font-weight:700}
+.rn.unk small{color:var(--mod)}
+.ra{flex:none;text-align:right;min-width:120px}
+.ra b{font-size:19px}
+.ra small{display:block;font-size:14.5px;color:var(--muted)}
+.rb{flex:none;display:flex;gap:6px}
+.hb{border:1.5px solid var(--line);background:var(--surface);border-radius:7px;padding:5px 13px;cursor:pointer;font-weight:700;font-size:17px}
+.hb.yes{color:var(--ok)}.hb.no{color:var(--no)}
+.hb.yes[aria-pressed="true"]{background:var(--ok);border-color:var(--ok);color:var(--surface)}
+.hb.no[aria-pressed="true"]{background:var(--no);border-color:var(--no);color:var(--surface)}
+.hb:disabled{opacity:.55;cursor:not-allowed}
+.row[data-v="no"] .rn b,.row[data-v="no"] .ra b{text-decoration:line-through;color:var(--muted)}
+.blk{border:1px solid var(--line);border-left:6px solid var(--bc);border-radius:10px;margin-top:14px;overflow:hidden}
+.b-hr{--bc:var(--hr);--bs:var(--hr-soft)}.b-eq{--bc:var(--eq);--bs:var(--eq-soft)}.b-biz{--bc:var(--biz);--bs:var(--biz-soft)}.b-trip{--bc:var(--trip);--bs:var(--trip-soft)}
+.bh{background:var(--bs);padding:8px 14px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.bh b{font-size:20px;color:var(--bc)}
+.bh span{font-weight:500}
+.bh .btn{margin-left:auto}
+.blk .row{padding:10px 14px}
+.empty{margin:12px 0 0;color:var(--muted);font-size:17px}
+.cf{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:4px;padding-top:10px;border-top:1px solid var(--line);font-size:17px}
+.cf b{font-size:18px}
+.note{flex:1 1 240px;border:1px solid var(--line);border-radius:7px;background:var(--bg);padding:6px 9px;font-size:17px;min-width:0}
+@media (max-width:620px){.ask{grid-template-columns:1fr}.row{flex-wrap:wrap}.rn{flex-basis:100%}.rb{margin-left:auto}}
+</style>
+  <section id="list" aria-label="報告者清單"></section>
+  <p id="none" hidden style="color:var(--muted);padding:20px 0">這個篩選條件下沒有報告者。</p>
+
+<style>
+.res{margin:30px 0 110px}
+.res h2{font:700 23px var(--display);margin:0 0 4px}
+.res>p{margin:0 0 12px;color:var(--muted);font-size:17px}
+.resbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.resbar .msg{font-size:15.5px;color:var(--muted)}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.rt{border-collapse:collapse;width:100%;min-width:640px;font-size:16px}
+.rt th,.rt td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.rt th{background:var(--sunk);font-weight:500;color:var(--muted);font-size:15px}
+.rt th:first-child,.rt td:first-child{text-align:left}
+.rt td:last-child,.rt th:last-child{text-align:left;white-space:normal}
+.rt tfoot td{font-weight:700;border-bottom:0}
+</style>
+  <section class="res" id="results">
+    <h2>核定結果彙整</h2>
+    <p>所有登入的人看到的是同一份即時資料，每一項決定都寫在 Google Sheet。複製或下載的表格是逐項明細。</p>
+    <div class="resbar">
+      <button class="btn" id="reopen" type="button" hidden>重新開放修改</button>
+      <button class="btn" id="copy" type="button">複製逐項明細</button>
+      <button class="btn" id="csv" type="button" hidden>下載 CSV</button>
+      <button class="btn" id="logout" type="button">登出</button>
+      <span class="msg" id="resmsg"></span>
+    </div>
+    <div class="scroll"><table class="rt num" id="rt"></table></div>
+  </section>
+</main>
+
+<style>
+.fab{position:fixed;right:20px;bottom:20px;z-index:8;border:0;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:18px;padding:13px 22px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25);display:flex;gap:10px;align-items:center}
+.fab b{background:var(--accent-ink);color:var(--accent);border-radius:999px;min-width:30px;padding:0 8px;text-align:center}
+.cart{position:fixed;top:0;right:0;bottom:0;z-index:10;width:min(500px,100%);background:var(--surface);border-left:1px solid var(--line);box-shadow:-6px 0 24px rgba(0,0,0,.18);display:flex;flex-direction:column}
+.cart header{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.cart h2{margin:0;font:700 22px var(--display);flex:1}
+.cbody{flex:1;overflow-y:auto;padding:14px 18px}
+.ctiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ct{border-radius:8px;padding:8px 12px;background:var(--bs);border-left:5px solid var(--bc)}
+.ct small{display:block;font-size:14px;color:var(--bc);font-weight:700}
+.ct b{font-size:20px}
+.ct span{font-size:14px;color:var(--muted);margin-left:6px}
+.ct.all{grid-column:1/-1;--bc:var(--accent);--bs:var(--accent-soft)}
+.cg{margin:16px 0 4px;font-size:16px;font-weight:700;color:var(--bc)}
+.ci{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.ci div{flex:1;min-width:0}
+.ci small{display:block;color:var(--muted);font-size:14px}
+.ci em{font-style:normal;font-weight:700;white-space:nowrap}
+.cempty{color:var(--muted);margin:18px 0}
+.cart footer{border-top:1px solid var(--line);padding:14px 18px;display:flex;flex-direction:column;gap:10px}
+.cart footer p{margin:0;font-size:15.5px}
+.cact{display:flex;gap:8px;flex-wrap:wrap}
+.cact .btn.pri{font-size:18px;padding:10px 18px}
+</style>
+<button class="fab" id="cartbtn" type="button" hidden>核定清單 <b class="num" id="cartn">0</b></button>
+<aside class="cart" id="cart" hidden aria-label="核定清單">
+  <header><h2>核定清單</h2><button class="btn" id="cartclose" type="button">關閉</button></header>
+  <div class="cbody"><div class="ctiles num" id="ctiles"></div><div id="clist"></div></div>
+  <footer>
+    <p id="cartnote"></p>
+    <div class="cact">
+      <button class="btn pri" id="cartsubmit" type="button">送出最後核定</button>
+      <button class="btn pri" id="cartconfirm" type="button" hidden>確認送出</button>
+      <button class="btn" id="cartcancel" type="button" hidden>再看一下</button>
+    </div>
+  </footer>
+</aside>
+
+<script>
+(function(){
+"use strict";
+/* 資安：不允許被其他網站用框架嵌入 */
+if(window.top!==window.self){document.documentElement.hidden=true;try{window.top.location=window.self.location}catch(e){}return}
+
+/* ====== 部署設定：把 Google Apps Script 網頁應用程式的網址（結尾是 /exec）貼在引號內 ====== */
+var API_URL="";
+
+/* 申請資料不放在這個檔案裡：輸入核定密碼後，才從 Google Sheet 載入 */
+var BLOCKS=[["hr","人力"],["eq","設備"],["biz","業務"],["trip","出國"]];
+function blk(x){return x.kind==="hr"?"hr":x.kind==="trip"?"trip":x.cat==="設備費"?"eq":"biz"}
+
+function fmt(n){return (Math.round(n)||0).toLocaleString("en-US")}
+function wan(n){var w=n/10000;return (Math.abs(w)>=100?Math.round(w).toLocaleString("en-US"):(Math.round(w*10)/10).toLocaleString("en-US"))}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function $(id){return document.getElementById(id)}
+
+var G=[],TOTAL=0,ACTIVE=[],caseCount=0;
+function setup(data){
+  var by={};
+  G=(data.groups||[]).map(function(r){var g={id:String(r.id),name:String(r.name),tags:String(r.tags||"").split("、").filter(Boolean),count:Number(r.count)||0,plan:String(r.plan||""),items:[]};by[g.id]=g;return g});
+  (data.items||[]).forEach(function(r){var g=Object.prototype.hasOwnProperty.call(by,r.gid)?by[r.gid]:null;if(!g||!r.key)return;var t=String(r.type);
+    g.items.push({key:String(r.key),n:r.n,plan:String(r.plan||""),type:t,kind:/人力/.test(t)?"hr":t==="國外旅費"?"trip":"buy",hr:t==="續聘人力"?"k":t==="新聘人力"?"l":"",info:t==="續聘人力",cat:t,
+      name:String(r.name),sub:String(r.sub||""),amt:Number(r.amt)||0,qty:Number(r.qty)||0,pri:!!r.pri,warn:String(r.warn||""),unk:!!r.unk})});
+  G.forEach(function(g){g.req=g.items.reduce(function(a,x){return a+x.amt},0);g.pri=g.items.some(function(x){return x.pri});g.hire=g.items.some(function(x){return x.hr==="l"})});
+  TOTAL=G.reduce(function(a,g){return a+g.req},0);ACTIVE=G.filter(function(g){return dcd(g).length});caseCount=G.reduce(function(a,g){return a+g.count},0);
+  st={};els={};G.forEach(function(g){st[g.id]={ok:{},note:""}});
+  var list=$("list");list.textContent="";G.forEach(function(g){list.appendChild(build(g))});
+  if(G.length)document.body.dataset.ready="1";else delete document.body.dataset.ready;
+}
+var st={},els={},db=null,user=null,uid=null,readOnly=false,locked=false,lockInfo=null,dirty={},timers={},chain={},writes=0,filter="all";
+function dcd(g){return g.items.filter(function(x){return !x.info})}          /* 需要主管決定的項目；續聘只列示 */
+function val(g,x){var v=st[g.id].ok[x.key];return v===true||v===false?v:null}
+function status(g){var its=dcd(g),n=its.length,y=0,d=0;its.forEach(function(x){var v=val(g,x);if(v!==null)d++;if(v)y++});
+  return {n:n,done:d,yes:y,s:!n?"na":d<n?"pending":y===n?"yes":y===0?"no":"part"}}
+var SLABEL={yes:"全部同意",part:"部分同意",no:"不同意",na:"無需核定"};
+
+/* ---------- 卡片 ---------- */
+function plansHtml(g){return g.plan?'<div class="plans">'+esc(g.plan)+"</div>":""}
+function rowHtml(g,x){
+  var sub=[],main=x.name;
+  if(x.unk){main=x.plan||x.cat+"（整筆）";sub.push(x.name)}                        /* 明細未填時，計畫名稱當主標 */
+  else{if(x.sub)sub.push(x.sub);if(x.plan)sub.push(x.plan)}
+  return '<div class="row" data-key="'+esc(x.key)+'"><div class="rn'+(x.unk?" unk":"")+'"><b>'+esc(main)+"</b>"+(sub.length||x.pri?"<small>"+esc(sub.join("｜"))+(x.pri?(sub.length?"｜":"")+'<span class="pr">12/17 經決會優先</span>':"")+"</small>":"")+(x.warn?'<small class="w">'+esc(x.warn)+"</small>":"")+"</div>"+
+    (x.kind==="hr"?"":'<div class="ra num"><b>'+wan(x.amt)+" 萬</b><small>"+fmt(x.amt)+" 元</small></div>")+
+    (x.info?"</div>":"")+(x.info?"":'<div class="rb"><button type="button" class="hb yes" data-v="1" aria-pressed="false" aria-label="同意 '+esc(x.name)+'">同意</button><button type="button" class="hb no" data-v="0" aria-pressed="false" aria-label="不同意 '+esc(x.name)+'">不同意</button></div></div>');
+}
+function build(g){
+  var el=document.createElement("article");el.className="card";el.id=g.id;
+  var hr=g.items.filter(function(x){return x.kind==="hr"}),buy=g.items.filter(function(x){return x.kind==="buy"}),trip=g.items.filter(function(x){return x.kind==="trip"});
+  var k=hr.filter(function(x){return x.hr==="k"}).reduce(function(a,x){return a+x.qty},0),l=hr.filter(function(x){return x.hr==="l"}).reduce(function(a,x){return a+x.qty},0);
+  var bs=buy.reduce(function(a,x){return a+x.amt},0),ts=trip.reduce(function(a,x){return a+x.amt},0);
+  var h='<div class="ch"><h2>'+esc(g.name)+"</h2>"+g.tags.map(function(t){return '<span class="tag'+(t.indexOf("新案")>=0?" new":"")+'">'+esc(t)+"</span>"}).join("")+(g.pri?'<span class="tag hot">12/17 經決會優先</span>':"")+
+    '<div class="sp"><span class="pill" data-pill></span>'+(dcd(g).length>1?'<button type="button" class="btn" data-all>全部同意</button>':"")+"</div></div>"+plansHtml(g);
+  if(!g.items.length)h+='<p class="empty">這位報告者目前沒有填人力或經費需求，無需核定。資料補齊後再列入。</p>';
+  else{
+    var k2=k,l2=l;
+    BLOCKS.forEach(function(b){var its=g.items.filter(function(x){return blk(x)===b[0]});if(!its.length)return;
+      var sum=its.reduce(function(a,x){return a+(x.amt||0)},0);
+      var info=b[0]==="hr"?((k2?"續聘 "+k2+" 名":"")+(k2&&l2?"、":"")+(l2?"新聘 "+l2+" 名":"")):its.length+" 項｜"+wan(sum)+" 萬";
+      h+='<section class="blk b-'+b[0]+'"><div class="bh"><b>'+b[1]+'</b><span class="num">'+info+"</span>"+(its.filter(function(x){return !x.info}).length>1?'<button type="button" class="btn" data-blk="'+b[0]+'">本區全部同意</button>':"")+"</div>"+its.map(function(x){return rowHtml(g,x)}).join("")+"</section>"});
+    h+='<div class="cf num"><span>申請 <b>'+wan(g.req)+' 萬</b></span><span>已同意 <b data-yes></b></span><input class="note" id="note-'+esc(g.id)+'" type="text" placeholder="核定意見（選填）" aria-label="'+esc(g.name)+' 核定意見"></div>';
+  }
+  el.innerHTML=h;
+  el.addEventListener("click",function(ev){
+    if(readOnly||locked)return;
+    var b=ev.target.closest(".hb");
+    if(b){var key=b.closest(".row").dataset.key,v=b.dataset.v==="1",ok=st[g.id].ok;if(ok[key]===v)delete ok[key];else ok[key]=v;confirming=false;touch(g,true);return}
+    var bb=ev.target.closest("[data-blk]");
+    if(bb){g.items.forEach(function(x){if(!x.info&&blk(x)===bb.dataset.blk)st[g.id].ok[x.key]=true});touch(g,true);return}
+    if(ev.target.closest("[data-all]")){dcd(g).forEach(function(x){st[g.id].ok[x.key]=true});touch(g,true)}
+  });
+  el.addEventListener("input",function(ev){if(ev.target.classList.contains("note")){st[g.id].note=ev.target.value.slice(0,500);queue(g,false);results()}});
+  els[g.id]=el;return el;
+}
+function refresh(g){
+  var el=els[g.id],s=status(g),off=readOnly||locked,yes=0;
+  el.dataset.s=s.s;
+  var pill=el.querySelector("[data-pill]");pill.className="pill "+s.s;pill.textContent=s.s==="pending"?(s.done?"核定中 "+s.done+"/"+s.n:"待核定"):SLABEL[s.s];
+  el.querySelectorAll(".row").forEach(function(r){var x=g.items.filter(function(i){return i.key===r.dataset.key})[0],v=val(g,x);r.dataset.v=v===null?"":v?"yes":"no";if(v&&x.amt)yes+=x.amt;
+    r.querySelectorAll(".hb").forEach(function(b){b.disabled=off;b.setAttribute("aria-pressed",String(v!==null&&(b.dataset.v==="1")===v))})});
+  var a=el.querySelector("[data-all]");if(a)a.disabled=off||s.s==="yes";
+  el.querySelectorAll("[data-blk]").forEach(function(b){b.disabled=off});
+  var y=el.querySelector("[data-yes]");if(y)y.textContent=wan(yes)+" 萬";
+  var n=el.querySelector(".note");if(n){n.disabled=off;if(document.activeElement!==n)n.value=st[g.id].note||""}
+}
+var FILTERS=[["all","全部",function(){return true}],["pending","待核定",function(g){return status(g).s==="pending"}],["done","已核完",function(g){var s=status(g).s;return s!=="pending"&&s!=="na"}],["pri","經決會優先",function(g){return g.pri}],["hire","要新聘",function(g){return g.hire}]];
+function filters(){
+  var box=$("filters");
+  if(!box.children.length){FILTERS.forEach(function(f){var b=document.createElement("button");b.type="button";b.className="chip";b.dataset.f=f[0];b.innerHTML=f[1]+"<span></span>";box.appendChild(b)});
+    box.addEventListener("click",function(ev){var b=ev.target.closest(".chip");if(!b)return;filter=b.dataset.f;filters()})}
+  var shown=0;
+  FILTERS.forEach(function(f,i){var b=box.children[i];b.setAttribute("aria-pressed",String(filter===f[0]));b.lastChild.textContent=G.filter(f[2]).length;
+    if(filter===f[0])G.forEach(function(g){var ok=f[2](g);els[g.id].hidden=!ok;if(ok)shown++})});
+  $("none").hidden=shown>0;
+}
+function summary(){
+  var done=0,yes=0,no=0,hk=[0,0],hl=[0,0];
+  G.forEach(function(g){var s=status(g).s;if(s!=="pending"&&s!=="na")done++;
+    g.items.forEach(function(x){var v=val(g,x);if(x.amt){if(v===true)yes+=x.amt;else if(v===false)no+=x.amt}
+      if(x.hr){var t=x.hr==="k"?hk:hl;t[1]+=x.qty;if(v===true)t[0]+=x.qty}})});
+  $("k-done").textContent=done;$("k-all").textContent=ACTIVE.length;$("k-track").style.width=(ACTIVE.length?done/ACTIVE.length*100:0)+"%";
+  $("k-req").innerHTML=wan(TOTAL)+"<i>萬</i>";
+  $("k-hk").innerHTML=hk[1]+"<i>名</i>";$("k-hl").innerHTML=hl[1]+"<i>名</i>";
+  var eq=[0,0];G.forEach(function(g){g.items.forEach(function(x){if(x.cat==="設備費"){eq[0]++;eq[1]+=x.amt}})});
+  $("k-cases").innerHTML=caseCount+"<i>案</i>";$("k-eq").innerHTML=eq[0]+"<i>項</i>　"+wan(eq[1])+"<i>萬</i>";
+  $("reopen").hidden=!locked||readOnly;
+  $("locked").hidden=!locked;
+  if(locked)$("locked").textContent="最後核定已送出"+(lockInfo&&lockInfo.at?"（"+(lockInfo.by?lockInfo.by+"，":"")+new Date(lockInfo.at).toLocaleString("zh-TW",{hour12:false})+"）":"")+"，內容已鎖定。"+(readOnly?"":"需要調整請按下方「重新開放修改」。");
+  filters();results();cart();
+}
+function results(){
+  var t=$("rt");t.textContent="";
+  var head=t.createTHead().insertRow();["報告者","決定","申請經費","同意經費","續聘人數","新聘 同意／申請","核定意見"].forEach(function(x){var th=document.createElement("th");th.textContent=x;head.appendChild(th)});
+  var body=t.createTBody(),sum=[0,0];
+  G.forEach(function(g){var s=status(g),r=body.insertRow(),yes=0,hk=[0,0],hl=[0,0];
+    g.items.forEach(function(x){var v=val(g,x);if(v&&x.amt)yes+=x.amt;if(x.hr){var q=x.hr==="k"?hk:hl;q[1]+=x.qty;if(v||x.info)q[0]+=x.qty}});
+    sum[0]+=g.req;sum[1]+=yes;
+    r.insertCell().textContent=g.name;
+    var p=document.createElement("span");p.className="pill "+s.s;p.textContent=s.s==="pending"?(s.done?"核定中 "+s.done+"/"+s.n:"待核定"):SLABEL[s.s];r.insertCell().appendChild(p);
+    r.insertCell().textContent=fmt(g.req);r.insertCell().textContent=fmt(yes);
+    r.insertCell().textContent=hk[1]?hk[1]:"–";r.insertCell().textContent=hl[1]?hl[0]+" ／ "+hl[1]:"–";r.insertCell().textContent=st[g.id].note||"";
+  });
+  var f=t.createTFoot().insertRow();f.insertCell().textContent="合計";f.insertCell().textContent="";f.insertCell().textContent=fmt(sum[0]);f.insertCell().textContent=fmt(sum[1]);f.insertCell();f.insertCell();f.insertCell();
+}
+function touch(g,now){refresh(g);summary();queue(g,now)}
+
+/* ---------- 儲存 ---------- */
+function setSync(s,txt){var e=$("sync");e.dataset.s=s;e.textContent=txt}
+function kindName(x){return x.type}
+function payload(g){var s=status(g),yes=0;
+  var items=g.items.map(function(x){var v=val(g,x);if(v&&x.amt)yes+=x.amt;return {key:x.key,caseSeq:x.n,type:kindName(x),name:x.name,detail:x.sub||"",requestedAmount:x.amt||0,headcount:x.qty||0,decision:x.info?"續聘":v===null?"待核定":v?"同意":"不同意",approvedAmount:v?x.amt||0:0,approvedHeadcount:v||x.info?x.qty||0:0}});
+  return {group:g.id,reporter:g.name,status:s.s==="pending"?"待核定":SLABEL[s.s],requestedTotal:g.req,approvedTotal:yes,items:items,note:st[g.id].note||"",at:new Date().toISOString()}}
+function fromDoc(x){var o={ok:{},note:""};if(!x)return o;
+  if(Array.isArray(x.items))x.items.forEach(function(i){if(i&&typeof i.key==="string"){if(i.decision==="同意")o.ok[i.key]=true;else if(i.decision==="不同意")o.ok[i.key]=false}});
+  o.note=typeof x.note==="string"?x.note.slice(0,500):"";return o}
+function queue(g,now){if(readOnly)return;dirty[g.id]=true;clearTimeout(timers[g.id]);timers[g.id]=setTimeout(function(){flush(g)},now?0:900);setSync("busy","儲存中")}
+var token="",me=null,pollTimer=null,lastWrite=0;
+try{token=sessionStorage.getItem("g116t")||""}catch(e){}
+function has(o,k){return Object.prototype.hasOwnProperty.call(o,k)}
+function now_(){return new Date().toLocaleTimeString("zh-TW",{hour:"2-digit",minute:"2-digit",hour12:false})}
+function api(body){
+  if(token)body.token=token;
+  return fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)})
+    .then(function(r){return r.json()}).then(function(j){if(!j||!j.ok)throw j||{};return j});
+}
+function fail(e){
+  if(e&&e.error==="auth")leave("登入已過期，請重新登入。");
+  else if(e&&e.error==="locked"){setSync("err","最後核定已送出，無法再修改");poll(true)}
+  else if(e&&e.error==="role"){setSync("err","這個帳號沒有核定權限");poll(true)}
+  else setSync("err","寫入 Google Sheet 失敗，請再按一次該項");
+}
+function flush(g){
+  if(!token){delete dirty[g.id];return}
+  writes++;
+  chain[g.id]=(chain[g.id]||Promise.resolve()).then(function(){return api({action:"save",group:payload(g)})})
+  .then(function(){writes--;delete dirty[g.id];lastWrite=Date.now();if(!writes)setSync("ok","已寫入 Google Sheet "+now_())},
+        function(e){writes--;delete dirty[g.id];lastWrite=Date.now();fail(e)});
+}
+/* 套用後端回傳的最新核定狀態；自己正在儲存的報告者不覆蓋 */
+function apply(j){
+  var owner={},next={};G.forEach(function(g){next[g.id]={ok:{},note:""};g.items.forEach(function(x){owner[x.key]=g.id})});
+  Object.keys(j.items||{}).forEach(function(k){if(has(owner,k)&&(j.items[k]==="同意"||j.items[k]==="不同意"))next[owner[k]].ok[k]=j.items[k]==="同意"});
+  Object.keys(j.notes||{}).forEach(function(id){if(has(next,id))next[id].note=String(j.notes[id]||"").slice(0,500)});
+  G.forEach(function(g){if(!dirty[g.id])st[g.id]=next[g.id]});
+  locked=!!(j.submitted&&j.submitted.submitted);lockInfo=j.submitted||null;
+  G.forEach(refresh);summary();
+}
+function poll(force){
+  if(!token||(!force&&document.hidden))return;var t0=Date.now();
+  api({action:"state"}).then(function(j){if(writes||t0<lastWrite)return;
+    if(me&&j.role&&j.role!==me.role){me.role=j.role==="核定"?"核定":"檢視";readOnly=me.role!=="核定";$("viewer").hidden=!readOnly}apply(j);setSync("ok",who()+"已同步 "+now_())},function(e){if(e&&e.error==="auth")leave("登入已過期，請重新登入。")});
+}
+function who(){return me?me.name+"（"+me.role+"）　":""}
+
+/* ---------- 核定清單（購物車） ---------- */
+var cartOpen=false,confirming=false;
+function cart(){
+  var agreed=[],undecided=0,denied=0,sum={hr:[0,0],eq:[0,0],biz:[0,0],trip:[0,0]},renew=0;
+  G.forEach(function(g){g.items.forEach(function(x){if(x.info){renew+=x.qty;return}var v=val(g,x);
+    if(v===true){agreed.push([g,x]);var t=sum[blk(x)];t[0]++;t[1]+=x.kind==="hr"?x.qty:x.amt}else if(v===false)denied++;else undecided++})});
+  var total=sum.eq[1]+sum.biz[1]+sum.trip[1];
+  $("cartbtn").hidden=!G.length;$("cartn").textContent=agreed.length;
+  $("cartbtn").firstChild.textContent=locked?"已核定清單 ":"核定清單 ";
+  $("cart").hidden=!cartOpen||!G.length;
+  if($("cart").hidden)return;
+  $("ctiles").innerHTML='<div class="ct b-hr"><small>人力</small><b>新聘 '+sum.hr[1]+' 名</b><span>續聘 '+renew+' 名照列</span></div>'+
+    [["eq","設備"],["biz","業務"],["trip","出國"]].map(function(b){return '<div class="ct b-'+b[0]+'"><small>'+b[1]+"</small><b>"+wan(sum[b[0]][1])+" 萬</b><span>"+sum[b[0]][0]+" 項</span></div>"}).join("")+
+    '<div class="ct all"><small>核定經費合計</small><b>'+wan(total)+" 萬</b><span>"+fmt(total)+" 元，申請 "+wan(TOTAL)+" 萬</span></div>";
+  var list=$("clist");list.textContent="";
+  if(!agreed.length){var p=document.createElement("p");p.className="cempty";p.textContent="清單是空的。在各報告者的項目按「同意」，就會出現在這裡。";list.appendChild(p)}
+  BLOCKS.forEach(function(b){var rows=agreed.filter(function(a){return blk(a[1])===b[0]});if(!rows.length)return;
+    var h=document.createElement("h3");h.className="cg b-"+b[0];h.textContent=b[1]+"（"+rows.length+" 項）";list.appendChild(h);
+    rows.forEach(function(a){var g=a[0],x=a[1],r=document.createElement("div");r.className="ci";
+      var d=document.createElement("div"),t=document.createElement("span"),sm=document.createElement("small");
+      t.textContent=x.unk?(x.plan||x.cat+"（整筆）"):x.name;sm.textContent=g.name+(x.kind==="hr"&&x.sub?"｜"+x.sub:"")+(x.plan&&!x.unk?"｜"+x.plan:"");d.appendChild(t);d.appendChild(sm);r.appendChild(d);
+      var em=document.createElement("em");em.className="num";em.textContent=x.kind==="hr"?x.qty+" 名":wan(x.amt)+" 萬";r.appendChild(em);
+      if(!readOnly&&!locked){var bt=document.createElement("button");bt.type="button";bt.className="btn";bt.textContent="移除";bt.addEventListener("click",function(){delete st[g.id].ok[x.key];confirming=false;touch(g,true)});r.appendChild(bt)}
+      list.appendChild(r)})});
+  var rest=undecided+denied;
+  $("cartnote").textContent=locked?"最後核定已送出"+(lockInfo&&lockInfo.by?"（"+lockInfo.by+"）":"")+"，以上為核定內容。":
+    confirming?"確認送出後，清單內 "+agreed.length+" 項核定通過，其餘 "+rest+" 項不同意，內容隨即鎖定。":
+    "清單內 "+agreed.length+" 項。尚未決定 "+undecided+" 項、不同意 "+denied+" 項；送出後，不在清單內的都視為不同意。";
+  var can=!readOnly&&!locked;
+  $("cartsubmit").hidden=!can||confirming;$("cartconfirm").hidden=!can||!confirming;$("cartcancel").hidden=!can||!confirming;
+}
+function table(sep){
+  var q=function(v){v=v===null||v===undefined?"":String(v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return sep===","?'"'+v.replace(/"/g,'""')+'"':v.replace(/[\t\n]/g," ")};
+  var rows=[["報告者","原序號","計畫","類型","項目","說明","申請金額","申請人數","決定","核定金額","核定人數","核定意見"]];
+  G.forEach(function(g){g.items.forEach(function(x){var v=val(g,x);rows.push([g.name,x.n,x.plan,kindName(x),x.name,x.sub||"",x.amt||"",x.qty||"",x.info?"續聘":v===null?"待核定":v?"同意":"不同意",v?x.amt||"":x.amt?0:"",v||x.info?x.qty||"":x.qty?0:"",st[g.id].note||""])})});
+  return rows.map(function(r){return r.map(q).join(sep)}).join("\n");
+}
+
+/* ---------- 啟動 ---------- */
+summary();
+$("copy").addEventListener("click",function(){navigator.clipboard.writeText(table("\t")).then(function(){$("resmsg").textContent="已複製，可直接貼到 Excel。"},function(){$("resmsg").textContent="瀏覽器不允許複製，請改用下載 CSV。"})});
+$("cartbtn").addEventListener("click",function(){cartOpen=!cartOpen;confirming=false;cart()});
+$("cartclose").addEventListener("click",function(){cartOpen=false;confirming=false;cart()});
+$("cartsubmit").addEventListener("click",function(){confirming=true;cart()});
+$("cartcancel").addEventListener("click",function(){confirming=false;cart()});
+$("cartconfirm").addEventListener("click",function(){
+  if(readOnly||locked||!token)return;
+  G.forEach(function(g){dcd(g).forEach(function(x){if(val(g,x)===null)st[g.id].ok[x.key]=false})});
+  confirming=false;writes++;setSync("busy","送出中");G.forEach(refresh);summary();
+  api({action:"submit",submitted:true,groups:G.map(payload)}).then(function(j){writes--;lastWrite=Date.now();locked=true;lockInfo={submitted:true,at:j.at,by:me&&me.name};G.forEach(refresh);summary();setSync("ok","最後核定已送出 "+now_())},
+    function(e){writes--;lastWrite=Date.now();fail(e)});
+});
+$("reopen").addEventListener("click",function(){if(readOnly||!token)return;
+  api({action:"submit",submitted:false}).then(function(){lastWrite=Date.now();locked=false;lockInfo=null;G.forEach(refresh);summary();$("resmsg").textContent="已重新開放修改。"},function(e){$("resmsg").textContent="無法重新開放，請再試一次。";fail(e)})});
+$("csv").hidden=false;
+$("csv").addEventListener("click",function(){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+table(",")],{type:"text/csv"}));a.download="116年度深耕計畫核定結果.csv";document.body.appendChild(a);a.click();a.remove()});
+
+/* ---------- 登入 ---------- */
+function enter(j){
+  me={name:String(j.name||""),role:j.role==="核定"?"核定":"檢視"};readOnly=me.role!=="核定";
+  setup(j.data||{});$("login").hidden=true;$("viewer").hidden=!readOnly;apply(j);setSync("ok",who()+"已同步 "+now_());
+  clearInterval(pollTimer);pollTimer=setInterval(poll,8000);
+}
+var IDLE_MS=30*60*1000,lastActive=Date.now();
+["click","keydown","pointerdown"].forEach(function(t){document.addEventListener(t,function(){lastActive=Date.now()},true)});
+setInterval(function(){if(token&&Date.now()-lastActive>IDLE_MS)leave("超過 30 分鐘沒有操作，已自動登出。")},30000);
+function leave(msg){
+  if(token&&API_URL){try{fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"logout",token:token}),keepalive:true}).catch(function(){})}catch(e){}}
+  token="";me=null;try{sessionStorage.removeItem("g116t")}catch(e){}clearInterval(pollTimer);
+  readOnly=true;locked=false;cartOpen=false;setup({});$("viewer").hidden=true;$("login").hidden=false;$("loginmsg").textContent=msg;setSync("busy","尚未登入");summary();
+}
+$("logout").addEventListener("click",function(){leave("已登出。")});
+$("login").addEventListener("submit",function(ev){ev.preventDefault();
+  var a=$("acct").value.trim(),p=$("pass").value;if(!a||!p)return;$("loginmsg").textContent="登入中…";
+  api({action:"login",user:a,pass:p}).then(function(j){$("pass").value="";token=j.token;try{sessionStorage.setItem("g116t",token)}catch(e){}enter(j)},
+    function(e){$("pass").value="";$("loginmsg").textContent=e&&e.error==="wait"?"嘗試次數過多，請 10 分鐘後再試。":e&&e.error==="setup"?"後端尚未建立帳號，請先在試算表的「帳號」工作表新增。":e&&e.error==="auth"?"帳號或密碼不正確，請再試一次。":"連不上後端，請稍後再試。"});
+});
+document.addEventListener("visibilitychange",function(){if(!document.hidden)poll()});
+if(location.protocol==="http:"&&location.hostname!=="localhost"&&location.hostname!=="127.0.0.1"){$("login").hidden=true;$("setupmsg").hidden=false;$("setupmsg").textContent="請改用 https 網址開啟這個頁面。";setSync("err","連線不安全");summary()}
+else if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(API_URL)){$("login").hidden=true;$("setupmsg").hidden=false;setSync("err","尚未設定 Google Sheet 連結");summary()}
+else if(token){setSync("busy","讀取 Google Sheet 中");api({action:"load"}).then(enter,function(){leave("請登入。")})}
+else leave("登入後才會載入申請資料。");
+})();
+</script>
+</body>
+</html>
