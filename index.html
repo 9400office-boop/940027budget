@@ -131,6 +131,7 @@ body:not([data-ready]) .chips,body:not([data-ready]) .res,body:not([data-ready])
 .rn b{font-weight:500;font-size:18px}
 .rn small{display:block;font-size:15px;color:var(--muted)}
 .rn small.w{color:var(--no)}
+.rn small.by,.rn.unk small.by{color:var(--accent);font-weight:500}
 .rn .pr,.rn.unk small .pr{color:var(--no);font-weight:700}
 .rn.unk small{color:var(--mod)}
 .ra{flex:none;text-align:right;min-width:120px}
@@ -161,6 +162,8 @@ body:not([data-ready]) .chips,body:not([data-ready]) .res,body:not([data-ready])
 
 <style>
 .res{margin:30px 0 110px}
+.res.adm{margin:30px 0 0}
+.btn.danger{color:var(--no);border-color:var(--no)}
 .res h2{font:700 23px var(--display);margin:0 0 4px}
 .res>p{margin:0 0 12px;color:var(--muted);font-size:17px}
 .resbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
@@ -173,6 +176,18 @@ body:not([data-ready]) .chips,body:not([data-ready]) .res,body:not([data-ready])
 .rt td:last-child,.rt th:last-child{text-align:left;white-space:normal}
 .rt tfoot td{font-weight:700;border-bottom:0}
 </style>
+  <section class="res adm" id="admin" hidden>
+    <h2>管理者功能</h2>
+    <p>每個項目下方會顯示核定者與時間。清除會刪掉全部同意／不同意與意見並解除鎖定，申請資料與帳號不受影響；清除動作會留下紀錄。</p>
+    <div class="resbar">
+      <button class="btn" id="adlog" type="button">查看送出與登入紀錄</button>
+      <button class="btn danger" id="adclear" type="button">清除全部核定資料</button>
+      <button class="btn pri" id="adclear2" type="button" hidden>確認清除，無法復原</button>
+      <button class="btn" id="adcancel" type="button" hidden>取消</button>
+      <span class="msg" id="admsg"></span>
+    </div>
+    <div class="scroll" id="adlogs" hidden><table class="rt num" id="adt"></table></div>
+  </section>
   <section class="res" id="results">
     <h2>核定結果彙整</h2>
     <p>所有登入的人看到的是同一份即時資料，每一項決定都寫在 Google Sheet。複製或下載的表格是逐項明細。</p>
@@ -232,7 +247,7 @@ body:not([data-ready]) .chips,body:not([data-ready]) .res,body:not([data-ready])
 if(window.top!==window.self){document.documentElement.hidden=true;try{window.top.location=window.self.location}catch(e){}return}
 
 /* ====== 部署設定：把 Google Apps Script 網頁應用程式的網址（結尾是 /exec）貼在引號內 ====== */
-var API_URL="https://script.google.com/macros/s/AKfycbxM3WUp9QZUU2E8WdsSuJIrua80djS5sMvYm1rOWSK0jRUudXevyHmMfQzFuxNWk6Ud/exec";
+var API_URL="https://script.google.com/macros/s/AKfycbxSbOMIyhgxgntsLynW_LQjbh5jpRbkjWQ5qeG7emz2qmuS74wUFD65vXxflo_epsbK/exec";
 
 /* 申請資料不放在這個檔案裡：輸入核定密碼後，才從 Google Sheet 載入 */
 var BLOCKS=[["hr","人力"],["eq","設備"],["biz","業務"],["trip","出國"]];
@@ -243,7 +258,7 @@ function wan(n){var w=n/10000;return (Math.abs(w)>=100?Math.round(w).toLocaleStr
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function $(id){return document.getElementById(id)}
 
-var G=[],TOTAL=0,ACTIVE=[],caseCount=0;
+var G=[],TOTAL=0,ACTIVE=[],caseCount=0,metaBy={};
 function setup(data){
   var by={};
   G=(data.groups||[]).map(function(r){var g={id:String(r.id),name:String(r.name),tags:String(r.tags||"").split("、").filter(Boolean),count:Number(r.count)||0,plan:String(r.plan||""),items:[]};by[g.id]=g;return g});
@@ -269,7 +284,7 @@ function rowHtml(g,x){
   var sub=[],main=x.name;
   if(x.unk){main=x.plan||x.cat+"（整筆）";sub.push(x.name)}                        /* 明細未填時，計畫名稱當主標 */
   else{if(x.sub)sub.push(x.sub);if(x.plan)sub.push(x.plan)}
-  return '<div class="row" data-key="'+esc(x.key)+'"><div class="rn'+(x.unk?" unk":"")+'"><b>'+esc(main)+"</b>"+(sub.length||x.pri?"<small>"+esc(sub.join("｜"))+(x.pri?(sub.length?"｜":"")+'<span class="pr">12/17 經決會優先</span>':"")+"</small>":"")+(x.warn?'<small class="w">'+esc(x.warn)+"</small>":"")+"</div>"+
+  return '<div class="row" data-key="'+esc(x.key)+'"><div class="rn'+(x.unk?" unk":"")+'"><b>'+esc(main)+"</b>"+(sub.length||x.pri?"<small>"+esc(sub.join("｜"))+(x.pri?(sub.length?"｜":"")+'<span class="pr">12/17 經決會優先</span>':"")+"</small>":"")+(x.warn?'<small class="w">'+esc(x.warn)+"</small>":"")+'<small class="by" data-by hidden></small></div>'+
     (x.kind==="hr"?"":'<div class="ra num"><b>'+wan(x.amt)+" 萬</b><small>"+fmt(x.amt)+" 元</small></div>")+
     (x.info?"</div>":"")+(x.info?"":'<div class="rb"><button type="button" class="hb yes" data-v="1" aria-pressed="false" aria-label="同意 '+esc(x.name)+'">同意</button><button type="button" class="hb no" data-v="0" aria-pressed="false" aria-label="不同意 '+esc(x.name)+'">不同意</button></div></div>');
 }
@@ -305,7 +320,9 @@ function refresh(g){
   var el=els[g.id],s=status(g),off=readOnly||locked,yes=0;
   el.dataset.s=s.s;
   var pill=el.querySelector("[data-pill]");pill.className="pill "+s.s;pill.textContent=s.s==="pending"?(s.done?"核定中 "+s.done+"/"+s.n:"待核定"):SLABEL[s.s];
-  el.querySelectorAll(".row").forEach(function(r){var x=g.items.filter(function(i){return i.key===r.dataset.key})[0],v=val(g,x);r.dataset.v=v===null?"":v?"yes":"no";if(v&&x.amt)yes+=x.amt;
+  el.querySelectorAll(".row").forEach(function(r){var x=g.items.filter(function(i){return i.key===r.dataset.key})[0],v=val(g,x);r.dataset.v=v===null?"":v?"yes":"no";
+    var by=r.querySelector("[data-by]"),m=isAdmin()&&v!==null&&has(metaBy,x.key)?metaBy[x.key]:null;
+    if(by){by.hidden=!m;if(m)by.textContent=(m.by||"（未記錄）")+" "+(v?"同意":"不同意")+"　"+when(m.at)}if(v&&x.amt)yes+=x.amt;
     r.querySelectorAll(".hb").forEach(function(b){b.disabled=off;b.setAttribute("aria-pressed",String(v!==null&&(b.dataset.v==="1")===v))})});
   var a=el.querySelector("[data-all]");if(a)a.disabled=off||s.s==="yes";
   el.querySelectorAll("[data-blk]").forEach(function(b){b.disabled=off});
@@ -332,9 +349,9 @@ function summary(){
   $("k-hk").innerHTML=hk[1]+"<i>名</i>";$("k-hl").innerHTML=hl[1]+"<i>名</i>";
   var eq=[0,0];G.forEach(function(g){g.items.forEach(function(x){if(x.cat==="設備費"){eq[0]++;eq[1]+=x.amt}})});
   $("k-cases").innerHTML=caseCount+"<i>案</i>";$("k-eq").innerHTML=eq[0]+"<i>項</i>　"+wan(eq[1])+"<i>萬</i>";
-  $("reopen").hidden=!locked||readOnly;
+  $("reopen").hidden=!locked||!me||me.role==="檢視";
   $("locked").hidden=!locked;
-  if(locked)$("locked").textContent="最後核定已送出"+(lockInfo&&lockInfo.at?"（"+(lockInfo.by?lockInfo.by+"，":"")+new Date(lockInfo.at).toLocaleString("zh-TW",{hour12:false})+"）":"")+"，內容已鎖定。"+(readOnly?"":"需要調整請按下方「重新開放修改」。");
+  if(locked)$("locked").textContent="最後核定已送出"+(lockInfo&&lockInfo.at?"（"+(lockInfo.by?lockInfo.by+"，":"")+new Date(lockInfo.at).toLocaleString("zh-TW",{hour12:false})+"）":"")+"，內容已鎖定。"+(!me||me.role==="檢視"?"":"需要調整請按下方「重新開放修改」。");
   filters();results();cart();
 }
 function results(){
@@ -365,12 +382,22 @@ function fromDoc(x){var o={ok:{},note:""};if(!x)return o;
 function queue(g,now){if(readOnly)return;dirty[g.id]=true;clearTimeout(timers[g.id]);timers[g.id]=setTimeout(function(){flush(g)},now?0:900);setSync("busy","儲存中")}
 var token="",me=null,pollTimer=null,lastWrite=0;
 try{token=sessionStorage.getItem("g116t")||""}catch(e){}
+function isAdmin(){return !!me&&me.role==="管理"}
+function roleOf(r){return r==="核定"||r==="管理"?r:"檢視"}
+function when(t){var d=new Date(t);return isNaN(d)?"":d.toLocaleString("zh-TW",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})}
+function setRole(){
+  readOnly=!me||me.role!=="核定";
+  $("viewer").hidden=!me||me.role==="核定";
+  $("viewer").textContent=isAdmin()?"您的帳號是管理權限：每一項下方會顯示核定者與時間，可以重新開放、清除核定資料；不能代為核定。":"您的帳號是檢視權限：可以即時看到主管的核定，無法修改。";
+  $("admin").hidden=!isAdmin();
+}
 function has(o,k){return Object.prototype.hasOwnProperty.call(o,k)}
 function now_(){return new Date().toLocaleTimeString("zh-TW",{hour:"2-digit",minute:"2-digit",hour12:false})}
 function api(body){
   if(token)body.token=token;
   return fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)})
-    .then(function(r){return r.json()}).then(function(j){if(!j||!j.ok)throw j||{};return j});
+    .then(function(r){return r.text()},function(){throw {error:"network"}})
+    .then(function(t){var j;try{j=JSON.parse(t)}catch(e){throw {error:"notjson"}}if(!j||!j.ok)throw j||{};return j});
 }
 function fail(e){
   if(e&&e.error==="auth")leave("登入已過期，請重新登入。");
@@ -392,12 +419,13 @@ function apply(j){
   Object.keys(j.notes||{}).forEach(function(id){if(has(next,id))next[id].note=String(j.notes[id]||"").slice(0,500)});
   G.forEach(function(g){if(!dirty[g.id])st[g.id]=next[g.id]});
   locked=!!(j.submitted&&j.submitted.submitted);lockInfo=j.submitted||null;
+  metaBy=j.meta&&typeof j.meta==="object"?j.meta:{};
   G.forEach(refresh);summary();
 }
 function poll(force){
   if(!token||(!force&&document.hidden))return;var t0=Date.now();
   api({action:"state"}).then(function(j){if(writes||t0<lastWrite)return;
-    if(me&&j.role&&j.role!==me.role){me.role=j.role==="核定"?"核定":"檢視";readOnly=me.role!=="核定";$("viewer").hidden=!readOnly}apply(j);setSync("ok",who()+"已同步 "+now_())},function(e){if(e&&e.error==="auth")leave("登入已過期，請重新登入。")});
+    if(me&&j.role&&roleOf(j.role)!==me.role){me.role=roleOf(j.role);setRole()}apply(j);setSync("ok",who()+"已同步 "+now_())},function(e){if(e&&e.error==="auth")leave("登入已過期，請重新登入。")});
 }
 function who(){return me?me.name+"（"+me.role+"）　":""}
 
@@ -434,8 +462,8 @@ function cart(){
 }
 function table(sep){
   var q=function(v){v=v===null||v===undefined?"":String(v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return sep===","?'"'+v.replace(/"/g,'""')+'"':v.replace(/[\t\n]/g," ")};
-  var rows=[["報告者","原序號","計畫","類型","項目","說明","申請金額","申請人數","決定","核定金額","核定人數","核定意見"]];
-  G.forEach(function(g){g.items.forEach(function(x){var v=val(g,x);rows.push([g.name,x.n,x.plan,kindName(x),x.name,x.sub||"",x.amt||"",x.qty||"",x.info?"續聘":v===null?"待核定":v?"同意":"不同意",v?x.amt||"":x.amt?0:"",v||x.info?x.qty||"":x.qty?0:"",st[g.id].note||""])})});
+  var rows=[["報告者","原序號","計畫","類型","項目","說明","申請金額","申請人數","決定","核定金額","核定人數","核定意見"].concat(isAdmin()?["核定者","核定時間"]:[])];
+  G.forEach(function(g){g.items.forEach(function(x){var v=val(g,x);rows.push([g.name,x.n,x.plan,kindName(x),x.name,x.sub||"",x.amt||"",x.qty||"",x.info?"續聘":v===null?"待核定":v?"同意":"不同意",v?x.amt||"":x.amt?0:"",v||x.info?x.qty||"":x.qty?0:"",st[g.id].note||""].concat(isAdmin()?[has(metaBy,x.key)&&v!==null?metaBy[x.key].by:"",has(metaBy,x.key)&&v!==null?when(metaBy[x.key].at):""]:[]))})});
   return rows.map(function(r){return r.map(q).join(sep)}).join("\n");
 }
 
@@ -453,15 +481,27 @@ $("cartconfirm").addEventListener("click",function(){
   api({action:"submit",submitted:true,groups:G.map(payload)}).then(function(j){writes--;lastWrite=Date.now();locked=true;lockInfo={submitted:true,at:j.at,by:me&&me.name};G.forEach(refresh);summary();setSync("ok","最後核定已送出 "+now_())},
     function(e){writes--;lastWrite=Date.now();fail(e)});
 });
-$("reopen").addEventListener("click",function(){if(readOnly||!token)return;
+$("reopen").addEventListener("click",function(){if(!token)return;
   api({action:"submit",submitted:false}).then(function(){lastWrite=Date.now();locked=false;lockInfo=null;G.forEach(refresh);summary();$("resmsg").textContent="已重新開放修改。"},function(e){$("resmsg").textContent="無法重新開放，請再試一次。";fail(e)})});
 $("csv").hidden=false;
 $("csv").addEventListener("click",function(){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+table(",")],{type:"text/csv"}));a.download="116年度深耕計畫核定結果.csv";document.body.appendChild(a);a.click();a.remove()});
 
+/* ---------- 管理者 ---------- */
+function clearStep(on){$("adclear").hidden=on;$("adclear2").hidden=!on;$("adcancel").hidden=!on}
+$("adclear").addEventListener("click",function(){clearStep(true);$("admsg").textContent="將刪除全部核定結果與意見。"});
+$("adcancel").addEventListener("click",function(){clearStep(false);$("admsg").textContent=""});
+$("adclear2").addEventListener("click",function(){clearStep(false);if(!isAdmin()||!token)return;$("admsg").textContent="清除中…";
+  api({action:"clear",confirm:"清除"}).then(function(){lastWrite=Date.now();$("admsg").textContent="已清除全部核定資料。";poll(true)},function(e){$("admsg").textContent="清除失敗，請再試一次。";fail(e)})});
+$("adlog").addEventListener("click",function(){if(!isAdmin()||!token)return;$("admsg").textContent="讀取中…";
+  api({action:"adminlog"}).then(function(j){var t=$("adt");t.textContent="";$("adlogs").hidden=false;$("admsg").textContent="最近 "+(j.log||[]).length+" 筆。";
+    var h=t.createTHead().insertRow();["時間","動作","帳號","姓名"].forEach(function(x){var th=document.createElement("th");th.textContent=x;h.appendChild(th)});
+    var b=t.createTBody();(j.log||[]).forEach(function(r){var tr=b.insertRow();[when(r.at),r.kind,r.user,r.name].forEach(function(x){tr.insertCell().textContent=String(x||"")})});
+  },function(e){$("admsg").textContent="讀取失敗，請再試一次。";fail(e)})});
+
 /* ---------- 登入 ---------- */
 function enter(j){
-  me={name:String(j.name||""),role:j.role==="核定"?"核定":"檢視"};readOnly=me.role!=="核定";
-  setup(j.data||{});$("login").hidden=true;$("viewer").hidden=!readOnly;apply(j);setSync("ok",who()+"已同步 "+now_());
+  me={name:String(j.name||""),role:roleOf(j.role)};setRole();
+  setup(j.data||{});$("login").hidden=true;apply(j);setSync("ok",who()+"已同步 "+now_());
   clearInterval(pollTimer);pollTimer=setInterval(poll,8000);
 }
 var IDLE_MS=30*60*1000,lastActive=Date.now();
@@ -470,13 +510,16 @@ setInterval(function(){if(token&&Date.now()-lastActive>IDLE_MS)leave("超過 30 
 function leave(msg){
   if(token&&API_URL){try{fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"logout",token:token}),keepalive:true}).catch(function(){})}catch(e){}}
   token="";me=null;try{sessionStorage.removeItem("g116t")}catch(e){}clearInterval(pollTimer);
-  readOnly=true;locked=false;cartOpen=false;setup({});$("viewer").hidden=true;$("login").hidden=false;$("loginmsg").textContent=msg;setSync("busy","尚未登入");summary();
+  readOnly=true;locked=false;cartOpen=false;metaBy={};setup({});$("viewer").hidden=true;$("admin").hidden=true;$("adlogs").hidden=true;$("login").hidden=false;$("loginmsg").textContent=msg;setSync("busy","尚未登入");summary();
 }
 $("logout").addEventListener("click",function(){leave("已登出。")});
 $("login").addEventListener("submit",function(ev){ev.preventDefault();
   var a=$("acct").value.trim(),p=$("pass").value;if(!a||!p)return;$("loginmsg").textContent="登入中…";
   api({action:"login",user:a,pass:p}).then(function(j){$("pass").value="";token=j.token;try{sessionStorage.setItem("g116t",token)}catch(e){}enter(j)},
-    function(e){$("pass").value="";$("loginmsg").textContent=e&&e.error==="wait"?"嘗試次數過多，請 10 分鐘後再試。":e&&e.error==="setup"?"後端尚未建立帳號，請先在試算表的「帳號」工作表新增。":e&&e.error==="auth"?"帳號或密碼不正確，請再試一次。":"連不上後端，請稍後再試。"});
+    function(e){$("pass").value="";$("loginmsg").textContent=e&&e.error==="wait"?"嘗試次數過多，請 10 分鐘後再試。":e&&e.error==="setup"?"後端尚未建立帳號，請先在試算表的「帳號」工作表新增。":e&&e.error==="auth"?"帳號或密碼不正確，請再試一次。":
+      e&&(e.error==="network"||e.error==="notjson")?"連不上 Apps Script。請確認部署時「誰可以存取」選的是「所有人」，而且網址是結尾 /exec 的那一個。":
+      e&&(e.error==="bad_request"||e.error==="code"||e.error==="use_post")?"Apps Script 裡的程式不是最新版。請重新貼上 Code.gs，並在「管理部署作業」發布新版本。":
+      e&&e.error==="server"?"後端程式執行失敗，請查看試算表的「錯誤紀錄」工作表。":"登入失敗（"+String(e&&e.error||"未知原因").slice(0,30)+"），請稍後再試。"});
 });
 document.addEventListener("visibilitychange",function(){if(!document.hidden)poll()});
 if(location.protocol==="http:"&&location.hostname!=="localhost"&&location.hostname!=="127.0.0.1"){$("login").hidden=true;$("setupmsg").hidden=false;$("setupmsg").textContent="請改用 https 網址開啟這個頁面。";setSync("err","連線不安全");summary()}
